@@ -40,9 +40,15 @@ Store the API keys in **n8n → Credentials**, never typed into a node directly.
 
 ## 2. Where the brain lives (pick ONE)
 
-**Option A — GitHub (recommended).** Push the `crisis-brain/` folder to a public GitHub repo. In n8n, fetch any file with an **HTTP Request** node using its "raw" URL, e.g.:
-`https://raw.githubusercontent.com/<user>/<repo>/main/crisis-brain/05-writing-rules.md`
-This keeps the brain versioned — Arina can update a rule and the workflow uses it automatically.
+**Option A — GitHub (recommended).** The brain already lives in a public repo. In n8n, fetch any file with an **HTTP Request** node (GET) using its "raw" URL. The pattern is:
+`https://raw.githubusercontent.com/arignes/crisis-comms-assistant/main/<path>`
+
+Concrete examples you can paste into an HTTP Request node right now:
+- `https://raw.githubusercontent.com/arignes/crisis-comms-assistant/main/crisis-brain/05-writing-rules.md`
+- `https://raw.githubusercontent.com/arignes/crisis-comms-assistant/main/crisis-brain/01-audiences.md`
+- `https://raw.githubusercontent.com/arignes/crisis-comms-assistant/main/crisis-brain/prompts/generation-system-prompt.md`
+
+The response body is the file's text — paste it into the system prompt of the next Claude call. This keeps the brain versioned: when Arina updates a rule, your workflow uses the new version automatically on the next run.
 
 **Option B — Paste into n8n.** If you don't want GitHub, copy the text of the brain files you need into a **"Edit Fields (Set)"** node at the top of the workflow. Simpler to start, but you must re-paste when the brain changes.
 
