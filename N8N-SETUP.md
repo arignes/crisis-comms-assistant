@@ -91,6 +91,42 @@ Each stage is "fetch the right brain files → call an AI → optionally check t
 
 ---
 
+## 4b. HOW the brain text actually gets into Claude (the part everyone trips on)
+
+You do **not** copy-paste brain text by hand. In n8n, every node's output is a variable later nodes can read with an **expression** — the `{{ }}` syntax. So the HTTP Request node that fetched a brain file holds its text, and the Claude node *references* it.
+
+Each pipeline stage needs **several** brain files joined into one instruction. So the pattern is: fetch the files → join them in one small **Code node** → hand that to Claude.
+
+### Easiest path — n8n's built-in AI node (recommended, no escaping headaches)
+1. **Fetch each brain file** with an HTTP Request node. Set **Response Format: Text**. The file's text ends up at `data` in that node's output.
+2. **Assemble** them with a **Code** node:
+```javascript
+// "Assemble Prompt" — join the brain files this stage needs into one system prompt
+const genPrompt = $('Fetch Gen Prompt').first().json.data;
+const rules     = $('Fetch Rules').first().json.data;
+const audiences = $('Fetch Audiences').first().json.data;
+
+const systemPrompt = [genPrompt, rules, audiences].join('\n\n---\n\n');
+return [{ json: { systemPrompt } }];
+```
+3. Add the **"Basic LLM Chain"** node (or **AI Agent**) with an **Anthropic Chat Model** attached. In its **System Prompt** field, type the expression `{{ $json.systemPrompt }}`. Put the incident input in the user message. **n8n handles all the escaping for you.** ✅
+
+### Alternative — raw HTTP Request to Claude
+Same assemble step, but in the HTTP node's JSON body wrap the text in `JSON.stringify()` so its quotes/newlines don't break the JSON:
+```
+{
+  "model": "claude-sonnet-5",
+  "max_tokens": 2000,
+  "system": {{ JSON.stringify($json.systemPrompt) }},
+  "messages": [{ "role": "user", "content": {{ JSON.stringify($json.incidentInput) }} }]
+}
+```
+**Key trick:** `JSON.stringify()` converts the raw brain text into a valid JSON string *including the surrounding quotes* — so do NOT put your own quotes around those expressions. Without this, the request breaks the moment a brain file contains a `"` or a line break (they all do).
+
+> Rule of thumb: **use the built-in Anthropic node** unless you have a reason not to — it removes the escaping problem entirely. The raw HTTP path is only in this guide so §5's exact API shape is documented.
+
+---
+
 ## 5. Calling the AIs (exact config)
 
 ### Claude (Anthropic) — use an **HTTP Request** node
